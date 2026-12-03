@@ -77,6 +77,7 @@ class FW_Extension_SEO extends FW_Extension {
 		require_once $includes . 'class-fw-seo-alt.php';
 		require_once $includes . 'class-fw-seo-html-sitemap.php';
 		require_once $includes . 'class-fw-seo-entities.php';
+		require_once $includes . 'class-fw-seo-custom-schema.php';
 		require_once $includes . 'class-fw-seo-media-sitemaps.php';
 		require_once $includes . 'class-fw-seo-analysis.php';
 		require_once $includes . 'class-fw-seo-audit.php';
@@ -87,6 +88,10 @@ class FW_Extension_SEO extends FW_Extension {
 		require_once $includes . 'class-fw-seo-bing.php';
 		require_once $includes . 'class-fw-seo-render-check.php';
 		require_once $includes . 'class-fw-seo-crawl-import.php';
+		require_once $includes . 'class-fw-seo-facets.php';
+		require_once $includes . 'class-fw-seo-uptime.php';
+		require_once $includes . 'class-fw-seo-hreflang.php';
+		require_once $includes . 'class-fw-seo-crawl-log.php';
 		require_once $includes . 'class-fw-seo-store.php';
 		require_once $includes . 'class-fw-seo-locations.php';
 		require_once $includes . 'class-fw-seo-settings.php';
@@ -117,6 +122,7 @@ class FW_Extension_SEO extends FW_Extension {
 		FW_SEO_Alt::init();
 		FW_SEO_HTML_Sitemap::init();
 		FW_SEO_Entities::init();
+		FW_SEO_Custom_Schema::init();
 		FW_SEO_Media_Sitemaps::init();
 		FW_SEO_Analysis::init();
 		FW_SEO_Audit::init();
@@ -126,6 +132,10 @@ class FW_Extension_SEO extends FW_Extension {
 		FW_SEO_Bing::init();
 		FW_SEO_Render_Check::init();
 		FW_SEO_Crawl_Import::init();
+		FW_SEO_Facets::init();
+		FW_SEO_Uptime::init();
+		FW_SEO_Hreflang::init();
+		FW_SEO_Crawl_Log::init();
 		FW_SEO_Card::init();
 		FW_SEO_Vitals::init();
 		FW_SEO_Console::init();
@@ -172,6 +182,11 @@ class FW_Extension_SEO extends FW_Extension {
 
 		add_action( 'wp_head', [ $this, '_action_render_head' ], 1 );
 		add_action( 'fw_seo_collect_head', [ $this, '_action_collect_head' ] );
+
+		// WordPress adds the old hAtom class "hentry" to every post and page. Validators read
+		// it as a second, broken structured-data item ("hentry is not a schema.org type"), and
+		// the JSON-LD graph already says what it said. Dropped only while that graph is on.
+		add_filter( 'post_class', [ $this, '_filter_post_class' ], 20 );
 
 		// Core prints its own robots tag since 5.7; take that over rather than
 		// emitting a second, competing one.
@@ -272,6 +287,23 @@ class FW_Extension_SEO extends FW_Extension {
 	/**
 	 * @internal
 	 */
+	/**
+	 * Drop the hAtom "hentry" class while the JSON-LD graph is on.
+	 *
+	 * @internal
+	 *
+	 * @param array $classes
+	 *
+	 * @return array
+	 */
+	public function _filter_post_class( $classes ) {
+		if ( is_admin() || ! FW_SEO_Settings::flag( 'schema_enabled', true ) ) {
+			return $classes;
+		}
+
+		return array_values( array_diff( (array) $classes, [ 'hentry' ] ) );
+	}
+
 	public function _action_render_head() {
 		if ( ! $this->context ) {
 			return;

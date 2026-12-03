@@ -514,6 +514,8 @@ class FW_SEO_Admin {
 			'seo_og_description'    => 'og_description',
 			'seo_og_image'          => 'og_image',
 			'seo_twitter_card'      => 'twitter_card',
+			'seo_hreflang'          => 'hreflang',
+			'seo_schema'            => 'schema',
 		];
 	}
 
@@ -735,6 +737,22 @@ class FW_SEO_Admin {
 							'desc'  => __( 'Longest video preview in seconds. 0 leaves it to them, -1 removes the limit.', 'fw' ),
 							'type'  => 'text',
 							'value' => '',
+						],
+						'seo_schema'            => [
+							'label' => __( 'Custom schema (JSON-LD)', 'fw' ),
+							'desc'  => sprintf(
+								/* translators: %s: this page's own record id */
+								__( 'Structured data written for this page, pasted as JSON or as &lt;script type="application/ld+json"&gt; blocks. It is merged into the site\'s structured data: a record with the same @id as a built-in one replaces it (this page\'s own record is %s), anything else is added. Leave empty for the built-in data only.', 'fw' ),
+								'<code>' . esc_html( ( $post_id ? (string) get_permalink( (int) $post_id ) : __( 'the page address', 'fw' ) ) . '#page' ) . '</code>'
+							),
+							'type'  => 'textarea',
+							'value' => '',
+							'attr'  => [ 'rows' => 10, 'spellcheck' => 'false', 'style' => 'font-family:monospace;font-size:12px' ],
+						],
+						'seo_schema_status'     => [
+							'type'  => 'html',
+							'label' => false,
+							'html'  => class_exists( 'FW_SEO_Custom_Schema' ) ? FW_SEO_Custom_Schema::status_html( $term ? (string) FW_SEO_Store::get_term( $term->term_id, 'schema' ) : (string) FW_SEO_Store::get_post( (int) $post_id, 'schema' ) ) : '',
 						],
 					]
 				),

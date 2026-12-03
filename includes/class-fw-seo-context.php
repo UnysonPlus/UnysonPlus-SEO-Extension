@@ -112,6 +112,16 @@ class FW_SEO_Context {
 				$types          = array_values( (array) get_query_var( 'post_type' ) );
 				$ctx->post_type = $types[0] ?? '';
 			}
+
+			// WooCommerce's shop is the product archive, but it has a real page ("Shop") whose SEO
+			// panel people fill in. Carry that page so its title, description and noindex apply
+			// here, as the posts page does for the blog index.
+			if ( 'product' === $ctx->post_type && function_exists( 'is_shop' ) && is_shop() && function_exists( 'wc_get_page_id' ) ) {
+				$shop = get_post( (int) wc_get_page_id( 'shop' ) );
+				if ( $shop instanceof WP_Post && 'publish' === $shop->post_status ) {
+					$ctx->post = $shop;
+				}
+			}
 		} elseif ( is_date() ) {
 			$ctx->type = self::DATE;
 			$ctx->date = [

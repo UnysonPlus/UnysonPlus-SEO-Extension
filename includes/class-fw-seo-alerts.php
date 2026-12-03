@@ -319,6 +319,11 @@ class FW_SEO_Alerts {
 			}
 		}
 
+		// Pages answering with server errors (FW_SEO_Uptime) come first.
+		if ( class_exists( 'FW_SEO_Uptime' ) ) {
+			$extra = array_merge( FW_SEO_Uptime::alerts(), $extra );
+		}
+
 		$searches = [];
 		if ( class_exists( 'FW_SEO_Search_Log' ) && FW_SEO_Search_Log::enabled() ) {
 			$searches = FW_SEO_Search_Log::rows( [ 'gap' => 'missing', 'limit' => 3 ] );
@@ -426,6 +431,7 @@ class FW_SEO_Alerts {
 	 */
 	public static function list_html( array $alerts ) {
 		$icons = [
+			'server'     => 'dashicons-dismiss',
 			'connection' => 'dashicons-warning',
 			'noindex'    => 'dashicons-hidden',
 			'drop'       => 'dashicons-chart-line',

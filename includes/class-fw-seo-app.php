@@ -103,6 +103,7 @@ class FW_SEO_App {
 					'links_tab'        => array( 'label' => __( 'Links', 'fw' ), 'icon' => 'dashicons-admin-links' ),
 					'broken_tab'       => array( 'label' => __( 'Broken links', 'fw' ), 'icon' => 'dashicons-editor-unlink' ),
 					'backlinks_tab'    => array( 'label' => __( 'Backlinks', 'fw' ), 'icon' => 'dashicons-external' ),
+					'crawl_log_tab'    => array( 'label' => __( 'Crawler visits', 'fw' ), 'icon' => 'dashicons-visibility' ),
 					'freshness_tab' => array( 'label' => __( 'Going stale', 'fw' ), 'icon' => 'dashicons-backup' ),
 					'vitals_tab'    => array( 'label' => __( 'Page speed', 'fw' ), 'icon' => 'dashicons-performance' ),
 				),

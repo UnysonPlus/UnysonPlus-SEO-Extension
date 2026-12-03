@@ -51,6 +51,7 @@ class FW_SEO_CSV {
 			'og_title'             => [ 'label' => 'Share title', 'editable' => true, 'field' => 'og_title' ],
 			'og_description'       => [ 'label' => 'Share description', 'editable' => true, 'field' => 'og_description' ],
 			'og_image'             => [ 'label' => 'Share image URL', 'editable' => true, 'field' => 'og_image' ],
+			'custom_schema'        => [ 'label' => 'Custom schema (JSON-LD)', 'editable' => true, 'field' => 'schema' ],
 		];
 
 		/** Filters the columns of the SEO bulk-edit spreadsheet. */

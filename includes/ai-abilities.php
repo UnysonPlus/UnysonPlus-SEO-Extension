@@ -20,7 +20,7 @@ if ( ! function_exists( 'fw_ext_seo_ai_register' ) ) :
 
 	/** Editable per-page fields (FW_SEO_Store names) the AI may set. */
 	function fw_ext_seo_ai_fields() {
-		return array( 'title', 'description', 'canonical', 'noindex', 'nofollow', 'og_title', 'og_description', 'og_image', 'twitter_title', 'twitter_description', 'twitter_image' );
+		return array( 'title', 'description', 'canonical', 'noindex', 'nofollow', 'og_title', 'og_description', 'og_image', 'twitter_title', 'twitter_description', 'twitter_image', 'schema' );
 	}
 
 	/**
@@ -88,7 +88,7 @@ if ( ! function_exists( 'fw_ext_seo_ai_register' ) ) :
 
 		fw_ai_register_ability( 'seo-update-page', array(
 			'label'       => __( 'Update a page\'s SEO', 'fw' ),
-			'description' => 'Sets per-page SEO overrides: title (aim for ≤60 characters), description (120–160), canonical (a URL), noindex / nofollow (true hides the page from search engines — only when the person asks), og_title / og_description / og_image (a URL) and twitter_* for social shares. Pass an empty string to CLEAR an override so the SEO settings\' template or the auto-generated value applies again. Only the fields you pass change. Undo with undo_change.',
+			'description' => 'Sets per-page SEO overrides: title (aim for ≤60 characters), description (120–160), canonical (a URL), noindex / nofollow (true hides the page from search engines — only when the person asks), og_title / og_description / og_image (a URL) and twitter_* for social shares, and schema: the JSON-LD written for this page (JSON, or <script type="application/ld+json"> blocks), merged into the built-in structured data (a record with the same @id replaces the built-in one; the record of the page itself is <url>#page). Site-wide JSON-LD is the custom_schema setting (with custom_schema_identity) in seo-update-settings. Pass an empty string to CLEAR an override so the SEO settings\' template or the auto-generated value applies again. Only the fields you pass change. Undo with undo_change.',
 			'input'       => array(
 				'post_id'             => array( 'type' => 'integer' ),
 				'title'               => array( 'type' => 'string' ),
@@ -102,6 +102,7 @@ if ( ! function_exists( 'fw_ext_seo_ai_register' ) ) :
 				'twitter_title'       => array( 'type' => 'string' ),
 				'twitter_description' => array( 'type' => 'string' ),
 				'twitter_image'       => array( 'type' => 'string' ),
+				'schema'              => array( 'type' => 'string' ),
 			),
 			'required'    => array( 'post_id' ),
 			'permission'  => 'edit_post',

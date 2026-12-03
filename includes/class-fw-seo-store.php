@@ -44,6 +44,12 @@ class FW_SEO_Store {
 			'twitter_description' => 'text',
 			'twitter_image'       => 'image',
 			'twitter_card'        => 'choice',
+
+			// Other language versions of the page: [ [lang, url], … ] (FW_SEO_Hreflang).
+			'hreflang'            => 'alternates',
+
+			// Your own JSON-LD for this page, merged into the graph (FW_SEO_Custom_Schema).
+			'schema'              => 'jsonld',
 		];
 	}
 
@@ -140,6 +146,10 @@ class FW_SEO_Store {
 			return;
 		}
 
+		if ( 'jsonld' === self::fields()[ $field ] ) {
+			$value = wp_slash( $value ); // update_post_meta() unslashes; JSON needs its backslashes.
+		}
+
 		update_post_meta( $post_id, self::meta_key( $field ), $value );
 	}
 
@@ -161,6 +171,10 @@ class FW_SEO_Store {
 			delete_term_meta( $term_id, self::meta_key( $field ) );
 
 			return;
+		}
+
+		if ( 'jsonld' === self::fields()[ $field ] ) {
+			$value = wp_slash( $value );
 		}
 
 		update_term_meta( $term_id, self::meta_key( $field ), $value );
@@ -226,6 +240,12 @@ class FW_SEO_Store {
 
 				return in_array( $value, $allowed, true ) ? $value : '';
 
+			case 'jsonld':
+				return class_exists( 'FW_SEO_Custom_Schema' ) ? FW_SEO_Custom_Schema::clean( $value ) : trim( (string) $value );
+
+			case 'alternates':
+				return class_exists( 'FW_SEO_Hreflang' ) ? FW_SEO_Hreflang::clean_rows( $value ) : [];
+
 			case 'list':
 				$allowed = [ 'noarchive', 'nosnippet', 'noimageindex', 'notranslate' ];
 
@@ -282,6 +302,7 @@ class FW_SEO_Store {
 				return '' === $value || null === $value ? 0 : (int) $value;
 
 			case 'list':
+			case 'alternates':
 				return is_array( $value ) ? $value : [];
 
 			default:
@@ -303,6 +324,7 @@ class FW_SEO_Store {
 				return 0;
 
 			case 'list':
+			case 'alternates':
 				return [];
 
 			default:

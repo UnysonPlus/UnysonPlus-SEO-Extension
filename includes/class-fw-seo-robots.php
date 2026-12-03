@@ -58,6 +58,8 @@ class FW_SEO_Robots {
 			'robots_ai_training'  => (array) FW_SEO_Settings::get( 'robots_ai_training', [] ),
 			'robots_ai_search'    => (array) FW_SEO_Settings::get( 'robots_ai_search', [] ),
 			'robots_rules'        => (array) FW_SEO_Settings::get( 'robots_rules', [] ),
+			'facets_block_crawl'  => FW_SEO_Settings::flag( 'facets_block_crawl', false ),
+			'facets_params'       => (string) FW_SEO_Settings::get( 'facets_params', '' ),
 		];
 	}
 
@@ -117,6 +119,13 @@ class FW_SEO_Robots {
 		if ( ! empty( $s['robots_block_search'] ) ) {
 			$add( '*', 'Disallow: ' . $base . '/*?s=' );
 			$add( '*', 'Disallow: ' . $base . '/search/' );
+		}
+
+		// Filtered and sorted shop addresses (see FW_SEO_Facets).
+		if ( ! empty( $s['facets_block_crawl'] ) && class_exists( 'FW_SEO_Facets' ) ) {
+			foreach ( FW_SEO_Facets::robots_lines( FW_SEO_Facets::params( (string) ( $s['facets_params'] ?? '' ) ), $base ) as $line ) {
+				$add( '*', $line );
+			}
 		}
 
 		foreach ( [ 'robots_ai_training' => self::AI_TRAINING, 'robots_ai_search' => self::AI_SEARCH ] as $key => $known ) {

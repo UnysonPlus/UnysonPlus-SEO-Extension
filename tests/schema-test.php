@@ -213,6 +213,41 @@ tsc(
 	true
 );
 
+echo "\nHeadline and author (opt-in per post type)\n";
+
+$saved_settings = (array) fw_get_db_ext_settings_option( 'seo' );
+$titled         = wp_insert_post( [ 'post_title' => 'The heading on the page', 'post_content' => '<p>Body.</p>', 'post_status' => 'publish', 'post_type' => 'post', 'post_author' => 1 ] );
+update_post_meta( $titled, '_fw_seo_title', 'A different search title' );
+FW_SEO_Chain::flush();
+FW_SEO_Settings::flush();
+$art = tsc_node( FW_SEO_Schema::graph( FW_SEO_Context::for_post( $titled ) ), 'BlogPosting' );
+tsc( 'default headline is still the SEO title (no change for existing sites)', isset( $art['headline'] ) && $art['headline'] !== 'The heading on the page', true );
+tsc( 'default author is still the writer', $art['author']['@id'] ?? '', FW_SEO_Schema::author_id( (int) get_post_field( 'post_author', $titled ) ) );
+
+$s = $saved_settings;
+$s[ FW_SEO_Schema::headline_id( 'post' ) ]    = 'post_title';
+$s[ FW_SEO_Schema::author_mode_id( 'post' ) ] = 'site';
+fw_set_db_ext_settings_option( 'seo', null, $s );
+FW_SEO_Settings::flush();
+FW_SEO_Chain::flush();
+$graph = FW_SEO_Schema::graph( FW_SEO_Context::for_post( $titled ) );
+$art   = tsc_node( $graph, 'BlogPosting' );
+tsc( 'opted in: the headline is the page title (the H1)', $art['headline'] ?? '', 'The heading on the page' );
+tsc( 'opted in: the author is the site identity', $art['author']['@id'] ?? '', FW_SEO_Schema::publisher_id() );
+tsc( 'opted in: author and publisher are the same record', $art['author']['@id'] ?? '', $art['publisher']['@id'] ?? '' );
+tsc( 'opted in: no Person record is published for the writer', in_array( FW_SEO_Schema::author_id( (int) get_post_field( 'post_author', $titled ) ), array_column( $graph, '@id' ), true ), false );
+tsc( 'an unknown saved value falls back to the default', ( function () use ( $s ) {
+	$s[ FW_SEO_Schema::headline_id( 'post' ) ] = 'nonsense';
+	fw_set_db_ext_settings_option( 'seo', null, $s );
+	FW_SEO_Settings::flush();
+
+	return FW_SEO_Schema::headline_for( 'post' );
+} )(), 'seo_title' );
+
+fw_set_db_ext_settings_option( 'seo', null, $saved_settings );
+FW_SEO_Settings::flush();
+wp_delete_post( $titled, true );
+
 wp_delete_post( $post_id, true );
 wp_delete_post( $page_id, true );
 

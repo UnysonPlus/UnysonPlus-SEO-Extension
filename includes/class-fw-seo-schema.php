@@ -83,6 +83,74 @@ class FW_SEO_Schema {
 	}
 
 	/**
+	 * Where an Article-like record takes its headline from. The SEO title is the
+	 * shipped default (unchanged output for existing sites); the post's own title
+	 * is the opt-in for content whose visible H1 differs from its search title.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function headline_choices() {
+		return [
+			'seo_title'  => __( 'The SEO title', 'fw' ),
+			'post_title' => __( 'The page title (its H1)', 'fw' ),
+		];
+	}
+
+	/**
+	 * Who an Article-like record names as its author. The person who wrote it
+	 * is the shipped default; the site itself is the opt-in for content written
+	 * in the name of the business ("By the … team").
+	 *
+	 * @return array<string,string>
+	 */
+	public static function author_choices() {
+		return [
+			'writer' => __( 'The person who wrote it', 'fw' ),
+			'site'   => __( 'The site itself (the business or person in Site identity)', 'fw' ),
+		];
+	}
+
+	/**
+	 * @param string $post_type
+	 *
+	 * @return string
+	 */
+	public static function headline_id( $post_type ) {
+		return 'schema_headline__' . $post_type;
+	}
+
+	/**
+	 * @param string $post_type
+	 *
+	 * @return string
+	 */
+	public static function author_mode_id( $post_type ) {
+		return 'schema_author__' . $post_type;
+	}
+
+	/**
+	 * @param string $post_type
+	 *
+	 * @return string 'seo_title' or 'post_title'
+	 */
+	public static function headline_for( $post_type ) {
+		$saved = (string) FW_SEO_Settings::get( self::headline_id( $post_type ), '' );
+
+		return isset( self::headline_choices()[ $saved ] ) ? $saved : 'seo_title';
+	}
+
+	/**
+	 * @param string $post_type
+	 *
+	 * @return string 'writer' or 'site'
+	 */
+	public static function author_mode_for( $post_type ) {
+		$saved = (string) FW_SEO_Settings::get( self::author_mode_id( $post_type ), '' );
+
+		return isset( self::author_choices()[ $saved ] ) ? $saved : 'writer';
+	}
+
+	/**
 	 * A post type's configured schema type.
 	 *
 	 * @param string $post_type
@@ -271,11 +339,10 @@ class FW_SEO_Schema {
 	}
 
 	/**
-	 * The WebSite node, plus the sitelinks search box.
+	 * The WebSite node (name, URL, language, publisher).
 	 *
-	 * Only on the front page and the posts page. Google reads the SearchAction
-	 * from the site's home, and repeating it on every URL does not make a search
-	 * box more likely — it just makes every page claim to be the site.
+	 * Only on the front page and the posts page: repeating it on every URL just
+	 * makes every page claim to be the site.
 	 *
 	 * @param FW_SEO_Context $ctx
 	 *
@@ -295,14 +362,11 @@ class FW_SEO_Schema {
 			'name'            => (string) FW_SEO_Settings::get( 'schema_name', get_bloginfo( 'name' ) ),
 			'inLanguage'      => get_bloginfo( 'language' ),
 			'publisher'       => [ '@id' => self::publisher_id() ],
-			'potentialAction' => [
-				'@type'       => 'SearchAction',
-				'target'      => [
-					'@type'       => 'EntryPoint',
-					'urlTemplate' => $home . '?s={search_term_string}',
-				],
-				'query-input' => 'required name=search_term_string',
-			],
+			// No SearchAction (potentialAction). Google retired the sitelinks search box
+			// it fed in November 2024, so the markup earns nothing, while Search Console
+			// showed Google crawling its template literally (?s={search_term_string}, and
+			// /search/{search_term_string}/feed/rss2/ from that page), filling the
+			// indexing report with "noindex" and "server error" rows for fake addresses.
 		];
 	}
 
@@ -361,13 +425,24 @@ class FW_SEO_Schema {
 		// Putting an author on a contact page is a small lie that a rich result
 		// will happily repeat.
 		if ( 'WebPage' !== $type ) {
-			$node['headline']  = FW_SEO_Chain::resolve( 'title', $ctx );
+			$post_type = (string) get_post_type( $post_id );
+			$headline  = 'post_title' === self::headline_for( $post_type )
+				? trim( wp_strip_all_tags( html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ) ) )
+				: '';
+
+			$node['headline']  = '' !== $headline ? $headline : FW_SEO_Chain::resolve( 'title', $ctx );
 			$node['publisher'] = [ '@id' => self::publisher_id() ];
 
-			$author_id = (int) get_post_field( 'post_author', $post_id );
+			if ( 'site' === self::author_mode_for( $post_type ) ) {
+				// Written in the name of the site: the author IS the site identity. A
+				// pasted identity (Custom schema) is repointed onto this @id later.
+				$node['author'] = [ '@id' => self::publisher_id() ];
+			} else {
+				$author_id = (int) get_post_field( 'post_author', $post_id );
 
-			if ( $author_id ) {
-				$node['author'] = [ '@id' => self::author_id( $author_id ) ];
+				if ( $author_id ) {
+					$node['author'] = [ '@id' => self::author_id( $author_id ) ];
+				}
 			}
 
 			$node['mainEntityOfPage'] = [ '@id' => $url . '#page' ];
@@ -406,6 +481,11 @@ class FW_SEO_Schema {
 		$type = self::type_for( (string) get_post_type( $post_id ) );
 
 		if ( 'none' === $type || 'WebPage' === $type ) {
+			return null;
+		}
+
+		// Credited to the site: no Person record, the site identity is the author.
+		if ( 'site' === self::author_mode_for( (string) get_post_type( $post_id ) ) ) {
 			return null;
 		}
 
@@ -453,6 +533,9 @@ class FW_SEO_Schema {
 		if ( ! $json ) {
 			return '';
 		}
+
+		// Pasted records can hold any text; a literal </script> inside a value would end the tag early.
+		$json = str_replace( '</', '<\/', $json );
 
 		return '<script type="application/ld+json">' . $json . '</script>';
 	}

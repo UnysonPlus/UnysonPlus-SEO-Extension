@@ -420,6 +420,20 @@ foreach ( FW_SEO_Locations::post_types() as $post_type => $object ) {
 		'value'   => FW_SEO_Schema::default_type( $post_type ),
 		'choices' => FW_SEO_Schema::type_choices(),
 	];
+	/* translators: %s: a post type's plural name, e.g. "Guides". */
+	$schema_type_options[ FW_SEO_Schema::headline_id( $post_type ) ] = [
+		'label'   => sprintf( __( '%s: headline', 'fw' ), $object->labels->name ),
+		'type'    => 'select',
+		'value'   => 'seo_title',
+		'choices' => FW_SEO_Schema::headline_choices(),
+	];
+	/* translators: %s: a post type's plural name, e.g. "Guides". */
+	$schema_type_options[ FW_SEO_Schema::author_mode_id( $post_type ) ] = [
+		'label'   => sprintf( __( '%s: author', 'fw' ), $object->labels->name ),
+		'type'    => 'select',
+		'value'   => 'writer',
+		'choices' => FW_SEO_Schema::author_choices(),
+	];
 }
 
 $options['search_tab'] = [
@@ -1054,6 +1068,34 @@ $options['alerts_tab'] = [
 				],
 			],
 		],
+		'uptime_box'       => [
+			'title'   => __( 'Server errors', 'fw' ),
+			'type'    => 'box',
+			'desc'    => __( 'Once an hour the site opens its home page and the pages in its menus. A page that answers with a server error, or not at all, twice in a row is reported here, at the top of the alerts and on the Dashboard, with one email when it starts failing and one when it recovers.', 'fw' ),
+			'options' => [
+				'uptime_group'  => [
+					'type'    => 'group',
+					'options' => [
+						'uptime_on'    => [
+							'label' => __( 'Check every hour', 'fw' ),
+							'type'  => 'switch',
+							'value' => true,
+						],
+						'uptime_email' => [
+							'label' => __( 'Email me when pages fail and recover', 'fw' ),
+							'desc'  => __( 'Sent to the address under Weekly email (or the site\'s administration email), at most once per change.', 'fw' ),
+							'type'  => 'switch',
+							'value' => true,
+						],
+					],
+				],
+				'uptime_report' => [
+					'type'  => 'html-full',
+					'label' => false,
+					'html'  => FW_SEO_Uptime::PLACEHOLDER,
+				],
+			],
+		],
 		'alerts_email_box' => [
 			'title'   => __( 'Weekly email', 'fw' ),
 			'type'    => 'box',
@@ -1074,6 +1116,25 @@ $options['alerts_tab'] = [
 							'value' => '',
 						],
 					],
+				],
+			],
+		],
+	],
+];
+
+$options['crawl_log_tab'] = [
+	'title'   => __( 'Crawler visits', 'fw' ),
+	'type'    => 'tab',
+	'options' => [
+		'crawl_log_box' => [
+			'title'   => __( 'What search engines and AI crawlers actually fetch', 'fw' ),
+			'type'    => 'box',
+			'desc'    => __( 'Read from your server\'s access log: which pages Googlebot, Bingbot and AI crawlers visit and how often, where their visits are wasted (filter addresses, redirects, missing pages) and which published pages Google never reached. Visits that only claim to be Googlebot or Bingbot are checked against the addresses Google and Bing publish.', 'fw' ),
+			'options' => [
+				'crawl_log_report' => [
+					'type'  => 'html-full',
+					'label' => false,
+					'html'  => FW_SEO_Crawl_Log::PLACEHOLDER,
 				],
 			],
 		],
@@ -1213,6 +1274,36 @@ $options['robots_tab'] = [
 	'title'   => __( 'robots.txt', 'fw' ),
 	'type'    => 'tab',
 	'options' => [
+		'facets_box'       => [
+			'title'   => __( 'Filtered and sorted pages', 'fw' ),
+			'type'    => 'box',
+			'desc'    => __( 'Shop filters and sort orders turn one category into hundreds of addresses (?orderby=price, ?filter_color=red…), each a near copy of the category. Kept out of search results, they stop competing with the real pages; their links to products still count.', 'fw' ),
+			'options' => [
+				'facets_group' => [
+					'type'    => 'group',
+					'options' => [
+						'facets_noindex'     => [
+							'label' => __( 'Keep filtered and sorted pages out of search results', 'fw' ),
+							'desc'  => __( 'Adds noindex, follow to any address with a filter or sort parameter. The canonical already points at the page without them. Page 2, 3… of a listing is not affected.', 'fw' ),
+							'type'  => 'switch',
+							'value' => true,
+						],
+						'facets_params'      => [
+							'label' => __( 'More filter parameters', 'fw' ),
+							'desc'  => __( 'Already included: orderby, order, sort, sort_by, min_price, max_price, rating_filter, stock_status, on_sale, filter_…, query_type_…, pa_…, per_page, product_view, add-to-cart. Add your own, separated by commas; end one with * to include every parameter that starts with it (color_*).', 'fw' ),
+							'type'  => 'text',
+							'value' => '',
+						],
+						'facets_block_crawl' => [
+							'label' => __( 'Also stop crawlers fetching them', 'fw' ),
+							'desc'  => __( 'Adds Disallow lines for those parameters to robots.txt, which saves crawl time on a large shop. Turn it on once they are out of the results: a crawler that is kept out cannot see the noindex.', 'fw' ),
+							'type'  => 'switch',
+							'value' => false,
+						],
+					],
+				],
+			],
+		],
 		'robots_box'       => [
 			'title'   => __( 'robots.txt', 'fw' ),
 			'type'    => 'box',
@@ -1362,7 +1453,7 @@ $options['schema_tab'] = [
 		'schema_types_box' => [
 			'title'   => __( 'What each content type is', 'fw' ),
 			'type'    => 'box',
-			'desc'    => __( 'Choose deliberately. Marking a company blog as a news article claims to be a news publisher, which is a claim search engines check.', 'fw' ),
+			'desc'    => __( 'Choose deliberately. Marking a company blog as a news article claims to be a news publisher, which is a claim search engines check. Headline and author apply only to articles and blog posts: choose the page title when the visible heading differs from the SEO title, and the site itself for content written in the name of the business, such as "By the … team".', 'fw' ),
 			'options' => [
 				'schema_types_group' => [
 					'type'    => 'group',
@@ -1517,6 +1608,38 @@ $options['schema_tab']['options']['business_box'] = [
 					'type'  => 'text',
 					'value' => '',
 					'attr'  => [ 'placeholder' => 'closed' ],
+				],
+			],
+		],
+	],
+];
+
+$options['schema_tab']['options']['custom_schema_box'] = [
+	'title'   => __( 'Custom schema', 'fw' ),
+	'type'    => 'box',
+	'desc'    => __( 'Structured data written elsewhere, by an SEO specialist or a schema generator, published on every page. Paste it as JSON or as &lt;script type="application/ld+json"&gt; blocks; comments are fine. It is merged into the data above instead of printed beside it, so nothing is described twice: a record with the same @id as a built-in one replaces it, anything else is added. For one page only, use the Custom schema field in that page\'s SEO box (Advanced).', 'fw' ),
+	'options' => [
+		'custom_schema_group' => [
+			'type'    => 'group',
+			'options' => [
+				'custom_schema'          => [
+					'label' => __( 'JSON-LD for every page', 'fw' ),
+					'type'  => 'textarea',
+					'value' => '',
+					'attr'  => [ 'rows' => 16, 'spellcheck' => 'false', 'style' => 'font-family:monospace;font-size:12px' ],
+				],
+				'custom_schema_identity' => [
+					'label' => __( 'It replaces the site identity', 'fw' ),
+					'desc'  => __( 'Switch on when the pasted data describes the business itself (a LocalBusiness, a VacationRental, a Hotel…). Its first such record then stands in for the built-in Organization or Person, and the built-in records point to it, so search engines see one business instead of two.', 'fw' ),
+					'type'  => 'switch',
+					'value' => false,
+				],
+				'custom_schema_status'   => [
+					'type'  => 'html',
+					'label' => false,
+					'html'  => ( $fw_seo_wants( 'schema_tab' ) && class_exists( 'FW_SEO_Custom_Schema' ) )
+						? FW_SEO_Custom_Schema::status_html( (string) FW_SEO_Settings::get( 'custom_schema', '' ), FW_SEO_Settings::flag( 'custom_schema_identity', false ) )
+						: '',
 				],
 			],
 		],

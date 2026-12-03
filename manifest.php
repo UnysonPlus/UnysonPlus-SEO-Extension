@@ -11,7 +11,7 @@ $manifest['description'] = __(
 	'fw'
 );
 
-$manifest['version']    = '2.0.61';
+$manifest['version']    = '2.0.72';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 
@@ -40,6 +40,69 @@ $manifest['requires_wp']  = '5.8';
 /**
  * Changelog
  * -----------------------------------------------------------------------------
+ * 2.0.69 - Headline and author per content type (opt-in). Beside each content
+ *          type's schema type, two new settings: Headline (the SEO title, as
+ *          before, or the page title, its H1) and Author (the person who wrote
+ *          it, as before, or the site itself). For content written in the
+ *          name of the business ("By the ... team") the author then points to
+ *          the site identity, the same record as the publisher, and no Person
+ *          record is published; a pasted identity (Custom schema) is followed.
+ *          Defaults keep the earlier output; Web page types ignore both.
+ *
+ * 2.0.67 - Custom schema: paste JSON-LD written elsewhere, site-wide or per
+ *          page, and it is merged into the structured data instead of printed
+ *          beside it.
+ *
+ *          SEO, Structured data has a Custom schema box (published on every
+ *          page) and each page's SEO box has a Custom schema field (Advanced).
+ *          Both take bare JSON or <script type="application/ld+json"> blocks,
+ *          comments included. A pasted record with the same @id as a built-in
+ *          one replaces it; "It replaces the site identity" lets the first
+ *          business-like record stand in for the built-in Organization or
+ *          Person, and the built-in records are pointed at it. Broken JSON is
+ *          kept but not published, with the line and the reason shown under
+ *          the box. Travels with the settings export (site-wide) and the
+ *          per-page spreadsheet (Custom schema column); the AI tools set it as
+ *          schema / custom_schema. FW_SEO_Custom_Schema.
+ *
+ * 2.0.65 - Crawler visits: what search engines and AI crawlers actually fetch,
+ *          read from the server's access log.
+ *
+ *          SEO, Crawler visits takes an Apache or Nginx access log (plain or
+ *          .gz) from the hosting panel and keeps only the totals: visits per
+ *          crawler and per day, which pages Googlebot visits most, how much of
+ *          its time goes to filter and sort addresses, which visited addresses
+ *          now answer with errors, and which published pages it never reached.
+ *          Requests that only claim to be Googlebot or Bingbot are checked
+ *          against the ranges Google and Bing publish and counted apart. CSV
+ *          and JSON export on the same Import / Export box; the JSON imports
+ *          back unchanged, and a second log can be added to the first.
+ *
+ * 2.0.64 - Language versions (hreflang) for pages that exist in other
+ *          languages as separate pages or sites.
+ *
+ *          The SEO box's Advanced tab lists a page's other versions, each a
+ *          language code and an address; the head then carries one alternate
+ *          link per version plus one for the page itself (from the site
+ *          language). Codes are normalised (pt_br becomes pt-BR, x-default
+ *          accepted), one per language. When a translation plugin is active it
+ *          writes these links itself, so this steps aside.
+ *
+ * 2.0.63 - Server-error alerts. Once an hour the site fetches its home page
+ *          and the pages in its menus; a page answering with a 5xx, or not at
+ *          all, twice in a row becomes the top alert, on the Dashboard and in
+ *          one email, with one more email when it recovers. A host that blocks
+ *          the site from calling itself reads as "could not check", never as
+ *          an outage. Settings and history under SEO, Alerts.
+ *
+ * 2.0.62 - Filtered and sorted pages. Addresses carrying a filter or sort
+ *          parameter (orderby, filter_ and query_type_ prefixes, price and
+ *          rating filters, and the site's own) get noindex, follow; the
+ *          canonical already points at the page without them, and pagination
+ *          is never treated as a filter. Optional robots.txt lines keep
+ *          crawlers out of them entirely. On by default for the noindex, off
+ *          for the robots.txt lines. Under SEO, robots.txt.
+ *
  * 2.0.57 - Reports from outside the database: broken links, backlinks, search
  *          volumes, rendered-page checks and a crawler import.
  *
