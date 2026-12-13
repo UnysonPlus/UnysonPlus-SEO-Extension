@@ -168,6 +168,19 @@ class FW_SEO_Schema {
 	}
 
 	/**
+	 * The types that carry a byline, a headline and a publisher. Everything
+	 * else (a web page, the front page, the posts index) describes a page, not
+	 * a piece of writing, and a byline on it would be a small untruth.
+	 *
+	 * @param string $type
+	 *
+	 * @return bool
+	 */
+	public static function is_article( $type ) {
+		return in_array( $type, [ 'Article', 'BlogPosting', 'NewsArticle' ], true );
+	}
+
+	/**
 	 * @return string 'organization' or 'person'
 	 */
 	public static function represents() {
@@ -193,6 +206,7 @@ class FW_SEO_Schema {
 			self::publisher(),
 			self::website( $ctx ),
 			self::webpage( $ctx ),
+			self::breadcrumbs( $ctx ),
 			self::author( $ctx ),
 		];
 
@@ -383,9 +397,14 @@ class FW_SEO_Schema {
 	 * @return array|null
 	 */
 	public static function webpage( FW_SEO_Context $ctx ) {
-		$post_id = $ctx->post_id();
+		$post_id  = $ctx->post_id();
+		$is_front = $ctx->is( FW_SEO_Context::FRONT_PAGE );
+		$is_blog  = $ctx->is( FW_SEO_Context::BLOG_PAGE );
 
-		if ( ! $post_id || ! $ctx->is( FW_SEO_Context::SINGULAR ) ) {
+		// The static front page and the posts page are posts too. Leaving them
+		// out meant the most important URL on the site said only "this is a
+		// website", with no description of the page itself.
+		if ( ! $post_id || ! ( $ctx->is( FW_SEO_Context::SINGULAR ) || $is_front || $is_blog ) ) {
 			return null;
 		}
 
@@ -395,7 +414,24 @@ class FW_SEO_Schema {
 			return null;
 		}
 
+		if ( $is_front ) {
+			$type = 'WebPage';
+		} elseif ( $is_blog ) {
+			$type = 'CollectionPage';
+		}
+
 		$url = fw_seo_canonical_url( $ctx );
+
+		$published = (string) get_post_time( 'c', true, $post_id );
+		$modified  = (string) get_post_modified_time( 'c', true, $post_id );
+
+		// A post written ahead and scheduled is "modified" when it was last
+		// saved, which is BEFORE the date it goes out. A change that predates
+		// publication is no change a reader can see, and validators flag the
+		// pair, so the modified date never reads earlier than the published one.
+		if ( '' !== $published && strtotime( $modified ) < strtotime( $published ) ) {
+			$modified = $published;
+		}
 
 		$node = [
 			'@type'            => $type,
@@ -404,9 +440,18 @@ class FW_SEO_Schema {
 			'name'             => FW_SEO_Chain::resolve( 'title', $ctx ),
 			'inLanguage'       => get_bloginfo( 'language' ),
 			'isPartOf'         => [ '@id' => home_url( '/' ) . '#website' ],
-			'datePublished'    => (string) get_post_time( 'c', true, $post_id ),
-			'dateModified'     => (string) get_post_modified_time( 'c', true, $post_id ),
+			'datePublished'    => $published,
+			'dateModified'     => $modified,
 		];
+
+		if ( $is_front ) {
+			// The home page is about the site's owner: say so, by reference.
+			$node['about'] = [ '@id' => self::publisher_id() ];
+		}
+
+		if ( self::trail( $ctx ) ) {
+			$node['breadcrumb'] = [ '@id' => $url . '#breadcrumb' ];
+		}
 
 		$description = FW_SEO_Chain::resolve( 'description', $ctx );
 
@@ -424,7 +469,7 @@ class FW_SEO_Schema {
 		// An Article carries a byline and a publisher; a plain WebPage does not.
 		// Putting an author on a contact page is a small lie that a rich result
 		// will happily repeat.
-		if ( 'WebPage' !== $type ) {
+		if ( self::is_article( $type ) ) {
 			$post_type = (string) get_post_type( $post_id );
 			$headline  = 'post_title' === self::headline_for( $post_type )
 				? trim( wp_strip_all_tags( html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' ) ) )
@@ -478,9 +523,7 @@ class FW_SEO_Schema {
 			return null;
 		}
 
-		$type = self::type_for( (string) get_post_type( $post_id ) );
-
-		if ( 'none' === $type || 'WebPage' === $type ) {
+		if ( ! $ctx->is( FW_SEO_Context::SINGULAR ) || ! self::is_article( self::type_for( (string) get_post_type( $post_id ) ) ) ) {
 			return null;
 		}
 
@@ -498,7 +541,7 @@ class FW_SEO_Schema {
 		$node = [
 			'@type' => 'Person',
 			'@id'   => self::author_id( $user_id ),
-			'name'  => (string) get_the_author_meta( 'display_name', $user_id ),
+			'name'  => self::author_name( $user_id ),
 			'url'   => (string) get_author_posts_url( $user_id ),
 		];
 
@@ -509,6 +552,161 @@ class FW_SEO_Schema {
 		}
 
 		return $node;
+	}
+
+	/**
+	 * The name an author is published under.
+	 *
+	 * WordPress sets a new account's display name to its LOGIN, and many sites
+	 * never change it. Printed in the graph, that hands every visitor half of
+	 * the admin's credentials and gives the author a name no reader would
+	 * recognise. So a display name that is just the login is replaced: the
+	 * person's first and last name, then their nickname, and failing both the
+	 * site's own name. The health check tells the owner to set a real one.
+	 *
+	 * @param int $user_id
+	 *
+	 * @return string
+	 */
+	public static function author_name( $user_id ) {
+		$user = get_userdata( (int) $user_id );
+
+		if ( ! $user ) {
+			return '';
+		}
+
+		$login   = (string) $user->user_login;
+		$display = trim( (string) $user->display_name );
+
+		if ( '' !== $display && ! self::is_login_name( $display, $login ) ) {
+			return $display;
+		}
+
+		$full = trim( $user->first_name . ' ' . $user->last_name );
+
+		if ( '' !== $full ) {
+			return $full;
+		}
+
+		$nick = trim( (string) $user->nickname );
+
+		if ( '' !== $nick && ! self::is_login_name( $nick, $login ) ) {
+			return $nick;
+		}
+
+		$site = trim( (string) FW_SEO_Settings::get( 'schema_name', '' ) );
+
+		return '' !== $site ? $site : (string) get_bloginfo( 'name' );
+	}
+
+	/**
+	 * @param string $name
+	 * @param string $login
+	 *
+	 * @return bool
+	 */
+	public static function is_login_name( $name, $login ) {
+		return '' !== $login && 0 === strcasecmp( trim( (string) $name ), $login );
+	}
+
+	/**
+	 * The page's place in the site, as [ [name, url], … ] from the home page
+	 * down to the page itself. Empty when there is no trail worth stating: the
+	 * front page, an archive, or a switched-off setting.
+	 *
+	 * Built from the content's own structure (a page's parents, a post's posts
+	 * page, a custom type's archive), not from a visible breadcrumb element, so
+	 * search engines get the trail whether or not the design shows one.
+	 *
+	 * @param FW_SEO_Context $ctx
+	 *
+	 * @return array<int,array{0:string,1:string}>
+	 */
+	public static function trail( FW_SEO_Context $ctx ) {
+		$post_id = $ctx->post_id();
+
+		if ( ! $post_id || ! FW_SEO_Settings::flag( 'schema_breadcrumbs', true ) ) {
+			return [];
+		}
+
+		if ( ! $ctx->is( FW_SEO_Context::SINGULAR ) && ! $ctx->is( FW_SEO_Context::BLOG_PAGE ) ) {
+			return [];
+		}
+
+		$name = static function ( $id ) {
+			return trim( wp_strip_all_tags( html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ) ) );
+		};
+
+		/** Filters the name of the first crumb (the home page) in the structured-data trail. */
+		$trail     = [ [ (string) apply_filters( 'fw_seo_schema_breadcrumb_home', __( 'Home', 'fw' ) ), home_url( '/' ) ] ];
+		$post_type = (string) get_post_type( $post_id );
+		$front     = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
+
+		if ( is_post_type_hierarchical( $post_type ) ) {
+			foreach ( array_reverse( get_post_ancestors( $post_id ) ) as $ancestor ) {
+				if ( (int) $ancestor === $front || 'publish' !== get_post_status( $ancestor ) ) {
+					continue;
+				}
+				$trail[] = [ $name( $ancestor ), (string) get_permalink( $ancestor ) ];
+			}
+		} elseif ( 'post' === $post_type ) {
+			$blog = (int) get_option( 'page_for_posts' );
+
+			if ( $front && $blog && $blog !== $post_id && 'publish' === get_post_status( $blog ) ) {
+				$trail[] = [ $name( $blog ), (string) get_permalink( $blog ) ];
+			}
+		} else {
+			$archive = get_post_type_archive_link( $post_type );
+			$object  = get_post_type_object( $post_type );
+
+			if ( $archive && $object ) {
+				$trail[] = [ (string) $object->labels->name, (string) $archive ];
+			}
+		}
+
+		$trail[] = [ $name( $post_id ), fw_seo_canonical_url( $ctx ) ];
+
+		/** Filters the structured-data breadcrumb trail: [ [name, url], … ], home first, the page last. */
+		$trail = (array) apply_filters( 'fw_seo_schema_breadcrumbs', $trail, $ctx );
+
+		$trail = array_values( array_filter( $trail, static function ( $crumb ) {
+			return is_array( $crumb ) && '' !== trim( (string) ( $crumb[0] ?? '' ) ) && '' !== trim( (string) ( $crumb[1] ?? '' ) );
+		} ) );
+
+		// Home → the page alone still says where the page sits; anything less is no trail.
+		return count( $trail ) >= 2 ? $trail : [];
+	}
+
+	/**
+	 * The BreadcrumbList node for the page's trail.
+	 *
+	 * @param FW_SEO_Context $ctx
+	 *
+	 * @return array|null
+	 */
+	public static function breadcrumbs( FW_SEO_Context $ctx ) {
+		$trail = self::trail( $ctx );
+
+		if ( ! $trail ) {
+			return null;
+		}
+
+		$items = [];
+
+		foreach ( $trail as $i => $crumb ) {
+			$items[] = [
+				'@type'    => 'ListItem',
+				'position' => $i + 1,
+				'name'     => (string) $crumb[0],
+				'item'     => (string) $crumb[1],
+			];
+		}
+
+		return [
+			'@type'           => 'BreadcrumbList',
+			'@id'             => fw_seo_canonical_url( $ctx ) . '#breadcrumb',
+			'itemListElement' => $items,
+		];
 	}
 
 	/**

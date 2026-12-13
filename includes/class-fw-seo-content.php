@@ -71,7 +71,7 @@ class FW_SEO_Content {
 		$manual = trim( (string) $post->post_excerpt );
 
 		if ( '' !== $manual ) {
-			return self::flatten( $manual );
+			return self::flatten( self::resolve_tokens( $manual, (int) $post->ID ) );
 		}
 
 		return $generate ? self::text( $ctx ) : '';
@@ -103,12 +103,32 @@ class FW_SEO_Content {
 			$text = self::from_content( $post );
 		}
 
+		// Fill in dynamic-content tokens ({{post_meta|key=price}} etc.) the way the
+		// page itself does, so search results never show the raw placeholder.
+		$text = self::resolve_tokens( $text, $post_id );
+
 		/** Filters the plain prose extracted from a post for SEO auto-generation. */
 		$text = (string) apply_filters( 'fw_seo_post_text', $text, $post, $ctx );
 
 		self::$cache[ $post_id ] = $text;
 
 		return $text;
+	}
+
+	/**
+	 * Resolve {{tokens}} against a post, when the dynamic-content engine is loaded.
+	 *
+	 * @param string $text
+	 * @param int    $post_id
+	 *
+	 * @return string
+	 */
+	protected static function resolve_tokens( $text, $post_id ) {
+		if ( ! is_string( $text ) || false === strpos( $text, '{{' ) || ! function_exists( 'fw_dynamic_content' ) ) {
+			return $text;
+		}
+
+		return self::flatten( (string) fw_dynamic_content()->resolve( $text, array( 'post_id' => (int) $post_id ) ) );
 	}
 
 	/**

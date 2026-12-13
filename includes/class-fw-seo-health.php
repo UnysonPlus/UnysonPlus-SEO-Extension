@@ -341,10 +341,102 @@ class FW_SEO_Health {
 			}
 		}
 
+		// 6. Who the site is, as search engines and AI answer engines read it.
+		foreach ( self::identity_results() as $r ) {
+			$results[] = $r;
+		}
+
 		$stored = [ 'time' => time(), 'results' => $results ];
 		update_option( self::OPTION, $stored, false );
 
 		return $stored;
+	}
+
+	/**
+	 * The identity checks: nothing fetched, only what the settings and the
+	 * accounts say. Each problem is its own row; one "fine" row otherwise.
+	 *
+	 * @return array
+	 */
+	public static function identity_results() {
+		$out      = [];
+		$identity = admin_url( 'admin.php?page=' . FW_SEO_Settings_Page::PAGE_SLUG . '&view=schema_tab' );
+
+		if ( ! FW_SEO_Settings::flag( 'schema_enabled', true ) ) {
+			return [];
+		}
+
+		// Authors published under their LOGIN (WordPress's default display name).
+		$leaks = [];
+		foreach ( self::authors_shown_by_login() as $user ) {
+			$leaks[] = $user->user_login;
+		}
+		if ( $leaks ) {
+			$out[] = self::result(
+				'author_login',
+				self::WARNING,
+				sprintf(
+					/* translators: %s: a list of user names */
+					__( 'Posts are credited to an account whose public name is its login (%s). The structured data hides it, but the theme may still print it, and a login in public is half of a password guess.', 'fw' ),
+					implode( ', ', array_slice( $leaks, 0, 5 ) )
+				),
+				__( 'In Users → Profile, fill in a name or nickname and choose it under "Display name publicly as".', 'fw' ),
+				admin_url( 'users.php' )
+			);
+		}
+
+		if ( ! FW_SEO_Schema::same_as() ) {
+			$out[] = self::result(
+				'same_as',
+				self::WARNING,
+				__( 'No social or company profiles are linked to the site identity.', 'fw' ),
+				__( 'Add the profiles you own (GitHub, YouTube, LinkedIn…) under SEO → Structured data. They tell search engines and AI answer engines that those accounts and this site are the same organisation or person.', 'fw' ),
+				$identity
+			);
+		}
+
+		if ( '' === trim( (string) FW_SEO_Settings::get( 'schema_description', '' ) ) ) {
+			$out[] = self::result(
+				'identity_description',
+				self::WARNING,
+				__( 'The site identity has no description.', 'fw' ),
+				__( 'One or two sentences on who you are and what you do, under SEO → Structured data. AI answer engines quote it when asked about you.', 'fw' ),
+				$identity
+			);
+		}
+
+		if ( '' === FW_SEO_Image::url_from_value( FW_SEO_Settings::get( 'social_default_image', '' ) ) ) {
+			$out[] = self::result(
+				'share_image',
+				self::WARNING,
+				__( 'No default share image is set, so pages without a featured image are shared with no picture.', 'fw' ),
+				__( 'Choose one under SEO → Social (1200 × 630 pixels works everywhere).', 'fw' ),
+				admin_url( 'admin.php?page=' . FW_SEO_Settings_Page::PAGE_SLUG . '&view=social_tab' )
+			);
+		}
+
+		if ( ! $out ) {
+			$out[] = self::result( 'identity', self::GOOD, __( 'The site identity is complete: a description, linked profiles, a share image, and authors shown by name.', 'fw' ) );
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Accounts with published posts whose public name is their login.
+	 *
+	 * @return WP_User[]
+	 */
+	public static function authors_shown_by_login() {
+		$users = get_users( [
+			'has_published_posts' => true,
+			'number'              => 50,
+			'fields'              => [ 'ID', 'user_login', 'display_name' ],
+		] );
+
+		return array_values( array_filter( (array) $users, static function ( $u ) {
+			return FW_SEO_Schema::is_login_name( $u->display_name, $u->user_login );
+		} ) );
 	}
 
 	/**

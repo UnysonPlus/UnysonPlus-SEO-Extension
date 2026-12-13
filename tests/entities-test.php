@@ -66,6 +66,17 @@ fw_seo_ent_is( 'a mixed event is at a venue and online', array_column( $e['locat
 fw_seo_ent_is( 'with its attendance mode', $e['eventAttendanceMode'], 'https://schema.org/MixedEventAttendanceMode' );
 fw_seo_ent_is( 'organised by the site', $e['organizer'], [ '@id' => 'https://x.test/#organization' ] );
 
+$sw = FW_SEO_Entities::node( [ 'type' => 'software', 'category' => 'DeveloperApplication', 'os' => 'WordPress 5.8+', 'price' => '0', 'version' => '3.0.1', 'download_url' => 'https://example.com/app.zip', 'license_url' => 'not a url' ], $page );
+fw_seo_ent_is( 'software is a SoftwareApplication', $sw['@type'] ?? '', 'SoftwareApplication' );
+fw_seo_ent_is( 'a free app keeps its price of 0', $sw['offers']['price'] ?? null, '0' );
+fw_seo_ent_is( 'category, platform and version', [ $sw['applicationCategory'] ?? '', $sw['operatingSystem'] ?? '', $sw['softwareVersion'] ?? '' ], [ 'DeveloperApplication', 'WordPress 5.8+', '3.0.1' ] );
+fw_seo_ent_is( 'a licence that is not an address is left out', isset( $sw['license'] ), false );
+fw_seo_ent_is( 'a free app counts as complete', FW_SEO_Entities::missing( [ 'type' => 'software', 'price' => '0' ] ), [] );
+fw_seo_ent_is( 'an app with no price and no rating is not', count( FW_SEO_Entities::missing( [ 'type' => 'software' ] ) ), 1 );
+$web = FW_SEO_Entities::node( [ 'type' => 'software', 'runs_in' => 'web', 'price' => '0', 'category' => 'Invented' ], $page );
+fw_seo_ent_is( 'a browser app is a WebApplication', $web['@type'] ?? '', 'WebApplication' );
+fw_seo_ent_is( 'an unknown category is not published', isset( $web['applicationCategory'] ), false );
+
 $r = FW_SEO_Entities::node( [ 'type' => 'recipe', 'prep' => '20', 'cook' => '70', 'ingredients' => "200 g flour\n2 eggs\n", 'steps' => "Heat the oven.\nMix." ], $page );
 fw_seo_ent_is( 'recipe times, including the total', [ $r['prepTime'], $r['cookTime'], $r['totalTime'] ], [ 'PT20M', 'PT1H10M', 'PT1H30M' ] );
 fw_seo_ent_is( 'one ingredient per line', $r['recipeIngredient'], [ '200 g flour', '2 eggs' ] );

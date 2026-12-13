@@ -200,6 +200,12 @@ class FW_SEO_Audit {
 			}
 		}
 
+		// No picture for a share card: not the page's own, nor the site's default.
+		$share_ctx = FW_SEO_Context::for_post( $post_id );
+		if ( $share_ctx && class_exists( 'FW_SEO_Chain' ) && '' === (string) FW_SEO_Chain::resolve( 'og_image', $share_ctx ) ) {
+			$issues['no_share_image'] = '';
+		}
+
 		$words = FW_SEO_Analysis::words( implode( ' ', FW_SEO_Analysis::paragraphs( $m['html'] ) ) );
 		if ( class_exists( 'FW_SEO_Freshness' ) && $words < FW_SEO_Freshness::thin_words() ) {
 			$issues['thin'] = (string) $words;
@@ -388,6 +394,7 @@ class FW_SEO_Audit {
 			'focus_missing'    => __( 'Focus keyphrase missing from the title, description, first paragraph or text.', 'fw' ),
 			'no_focus'         => __( 'No focus keyphrase set. Optional; it is what the page checks are measured against.', 'fw' ),
 			'thin'             => __( 'Thin: fewer words than the thin-page threshold (Going stale settings).', 'fw' ),
+			'no_share_image'   => __( 'No share image: the page has no featured or social image and the site has no default, so links to it are shared without a picture.', 'fw' ),
 		] + FW_SEO_Render_Check::issue_labels() + FW_SEO_Crawl_Import::issue_labels();
 	}
 

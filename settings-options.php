@@ -1390,7 +1390,7 @@ $options['schema_tab'] = [
 		'schema_box'       => [
 			'title'   => __( 'Site identity', 'fw' ),
 			'type'    => 'box',
-			'desc'    => __( 'Structured data tells a search engine what your site IS, rather than what a page says. It is what produces a knowledge panel, a proper site name in results, and the sitelinks search box.', 'fw' ),
+			'desc'    => __( 'Structured data tells a search engine what your site IS, rather than what a page says. It is what produces a knowledge panel, a proper site name and breadcrumbs in results, and what AI answer engines read to know who is behind a page.', 'fw' ),
 			'options' => [
 				'schema_group' => [
 					'type'    => 'group',
@@ -1398,6 +1398,12 @@ $options['schema_tab'] = [
 						'schema_enabled'        => [
 							'label' => __( 'Structured data', 'fw' ),
 							'desc'  => __( 'Emit a JSON-LD graph describing the site and each page. Switch off if another plugin is already producing one.', 'fw' ),
+							'type'  => 'switch',
+							'value' => true,
+						],
+						'schema_breadcrumbs'    => [
+							'label' => __( 'Breadcrumbs', 'fw' ),
+							'desc'  => __( 'Add each page\'s place in the site (Home › parent page › page, or Home › posts page › post) to the graph, so search results can show the path instead of the bare address. Built from the pages themselves, so it works whether or not the design shows a breadcrumb trail.', 'fw' ),
 							'type'  => 'switch',
 							'value' => true,
 						],

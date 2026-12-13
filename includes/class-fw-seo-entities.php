@@ -32,6 +32,9 @@ class FW_SEO_Entities {
 	const NONCE       = 'fw_seo_entity';
 	const AUTHOR_META = [ 'fw_seo_author_job', 'fw_seo_author_knows', 'fw_seo_author_links' ];
 	const DAYS        = [ 'mon' => 'Monday', 'tue' => 'Tuesday', 'wed' => 'Wednesday', 'thu' => 'Thursday', 'fri' => 'Friday', 'sat' => 'Saturday', 'sun' => 'Sunday' ];
+	/** schema.org's applicationCategory values that Google lists for software results. */
+	const APP_CATEGORIES = [ 'BusinessApplication', 'DeveloperApplication', 'DesignApplication', 'MultimediaApplication', 'EducationalApplication', 'UtilitiesApplication', 'GameApplication', 'SocialNetworkingApplication', 'SecurityApplication', 'FinanceApplication', 'HealthApplication', 'LifestyleApplication', 'TravelApplication', 'ShoppingApplication', 'SportsApplication', 'ReferenceApplication', 'CommunicationApplication', 'EntertainmentApplication', 'HomeApplication', 'DriverApplication', 'BrowserApplication', 'DesktopEnhancementApplication' ];
+
 	const BUSINESS_TYPES = [ 'LocalBusiness', 'Restaurant', 'CafeOrCoffeeShop', 'BarOrPub', 'Bakery', 'Store', 'ClothingStore', 'HomeGoodsStore', 'Florist', 'HairSalon', 'BeautySalon', 'DaySpa', 'HealthClub', 'Dentist', 'MedicalClinic', 'Physician', 'Pharmacy', 'VeterinaryCare', 'LegalService', 'Attorney', 'AccountingService', 'FinancialService', 'RealEstateAgent', 'InsuranceAgency', 'AutoRepair', 'AutoDealer', 'Plumber', 'Electrician', 'HVACBusiness', 'RoofingContractor', 'GeneralContractor', 'HousePainter', 'Locksmith', 'MovingCompany', 'Hotel', 'BedAndBreakfast', 'LodgingBusiness', 'TravelAgency', 'ChildCare', 'School', 'EntertainmentBusiness', 'SportsActivityLocation' ];
 
 	/** @var bool Whether this request's graph carried the page's FAQ. */
@@ -180,6 +183,7 @@ class FW_SEO_Entities {
 			'product'  => __( 'Product', 'fw' ),
 			'event'    => __( 'Event', 'fw' ),
 			'recipe'   => __( 'Recipe', 'fw' ),
+			'software' => __( 'Software or app', 'fw' ),
 			'location' => __( 'Business location (a branch)', 'fw' ),
 		];
 	}
@@ -224,6 +228,11 @@ class FW_SEO_Entities {
 				}
 				if ( ! $has( 'steps' ) ) {
 					$need[] = __( 'the steps', 'fw' );
+				}
+				break;
+			case 'software':
+				if ( ! $has( 'price' ) && ! $has( 'rating' ) ) {
+					$need[] = __( 'a price, 0 when it is free (or a rating)', 'fw' );
 				}
 				break;
 			case 'location':
@@ -351,6 +360,33 @@ class FW_SEO_Entities {
 				if ( '' !== $v( 'calories' ) ) {
 					$node['nutrition'] = [ '@type' => 'NutritionInformation', 'calories' => preg_replace( '#[^\d]#', '', $v( 'calories' ) ) . ' calories' ];
 				}
+				break;
+
+			case 'software':
+				// An app that runs in the browser is a WebApplication; anything installed
+				// (a plugin, a desktop or phone app) stays a SoftwareApplication.
+				$node = [ '@type' => 'web' === $v( 'runs_in' ) ? 'WebApplication' : 'SoftwareApplication' ] + $node;
+				if ( in_array( $v( 'category' ), self::APP_CATEGORIES, true ) ) {
+					$node['applicationCategory'] = $v( 'category' );
+				}
+				foreach ( [ 'operatingSystem' => 'os', 'softwareVersion' => 'version' ] as $prop => $k ) {
+					if ( '' !== $v( $k ) ) {
+						$node[ $prop ] = $v( $k );
+					}
+				}
+				foreach ( [ 'downloadUrl' => 'download_url', 'license' => 'license_url' ] as $prop => $k ) {
+					if ( 0 === strpos( $v( $k ), 'http' ) ) {
+						$node[ $prop ] = esc_url_raw( $v( $k ) );
+					}
+				}
+				$o = $offer( $v( 'price' ), $v( 'currency' ) );
+				if ( $o ) {
+					$node['offers'] = $o;
+				}
+				if ( '' !== $v( 'rating' ) && (int) $v( 'rating_count' ) > 0 ) {
+					$node['aggregateRating'] = [ '@type' => 'AggregateRating', 'ratingValue' => (float) $v( 'rating' ), 'ratingCount' => (int) $v( 'rating_count' ), 'bestRating' => 5 ];
+				}
+				$node['publisher'] = [ '@id' => (string) $page['publisher_id'] ];
 				break;
 
 			case 'location':
@@ -509,9 +545,10 @@ class FW_SEO_Entities {
 			}
 		}
 
-		// The page: its FAQ and its main entity.
+		// The page: its FAQ and its main entity. The static front page is a page too,
+		// and often the one that describes the product.
 		$post_id = $ctx->post_id();
-		if ( ! $post_id || ! $ctx->is( FW_SEO_Context::SINGULAR ) ) {
+		if ( ! $post_id || ! ( $ctx->is( FW_SEO_Context::SINGULAR ) || $ctx->is( FW_SEO_Context::FRONT_PAGE ) ) ) {
 			return $nodes;
 		}
 
@@ -737,6 +774,22 @@ class FW_SEO_Entities {
 				$f( 'ingredients', __( 'Ingredients', 'fw' ), 'textarea', "200 g flour\n2 eggs", __( 'One per line.', 'fw' ) );
 				$f( 'steps', __( 'Steps', 'fw' ), 'textarea', "Heat the oven to 180°C.\nWhisk the eggs…", __( 'One step per line.', 'fw' ) );
 				$f( 'keywords', __( 'Keywords', 'fw' ), 'text', __( 'quick, vegetarian', 'fw' ) );
+				?>
+			</div>
+			<div data-type="software"<?php echo 'software' === $type ? '' : ' hidden'; ?>>
+				<p class="description"><?php esc_html_e( 'For a page about a program: a plugin, an app, a desktop or phone app, a web app.', 'fw' ); ?></p>
+				<?php
+				$f( 'name', __( 'Name', 'fw' ), 'text', get_the_title( $post ), __( 'Leave empty to use the page title.', 'fw' ) );
+				$f( 'runs_in', __( 'It runs', 'fw' ), [ 'installed' => __( 'Installed (a plugin, a desktop or phone app)', 'fw' ), 'web' => __( 'In the browser (a web app)', 'fw' ) ] );
+				$f( 'category', __( 'Category', 'fw' ), array_combine( self::APP_CATEGORIES, self::APP_CATEGORIES ) );
+				$f( 'os', __( 'Runs on', 'fw' ), 'text', __( 'WordPress 5.8+, PHP 8.0', 'fw' ), __( 'The operating systems or platforms it needs, as you would write them.', 'fw' ) );
+				$f( 'price', __( 'Price', 'fw' ), 'text', '0', __( '0 when it is free.', 'fw' ) );
+				$f( 'currency', __( 'Currency', 'fw' ), 'text', 'USD' );
+				$f( 'version', __( 'Current version', 'fw' ), 'text', '1.0.0' );
+				$f( 'download_url', __( 'Download address', 'fw' ), 'url', 'https://…' );
+				$f( 'license_url', __( 'Licence address', 'fw' ), 'url', 'https://www.gnu.org/licenses/gpl-3.0.html' );
+				$f( 'rating', __( 'Average rating (out of 5)', 'fw' ), 'text', '4.6', __( 'Only real ratings from your users, with their number below.', 'fw' ) );
+				$f( 'rating_count', __( 'Number of ratings', 'fw' ), 'number' );
 				?>
 			</div>
 			<div data-type="location"<?php echo 'location' === $type ? '' : ' hidden'; ?>>

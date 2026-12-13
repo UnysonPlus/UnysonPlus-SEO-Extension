@@ -11,7 +11,7 @@ $manifest['description'] = __(
 	'fw'
 );
 
-$manifest['version']    = '2.0.72';
+$manifest['version']    = '2.0.74';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 
@@ -40,6 +40,24 @@ $manifest['requires_wp']  = '5.8';
 /**
  * Changelog
  * -----------------------------------------------------------------------------
+ * 2.0.74 - Breadcrumbs, a page node for the home page, and identity checks.
+ *
+ *          The graph now carries a BreadcrumbList on every single page and
+ *          post, built from the content itself (a page's parents, a post's
+ *          posts page, a custom type's archive), so results can show the path
+ *          whether or not the design draws a trail. Structured data, Breadcrumbs
+ *          switches it off; the filter fw_seo_schema_breadcrumbs edits it. The
+ *          Breadcrumbs element leaves its own markup to the graph on those pages.
+ *          The static front page gets a WebPage node (about the site identity)
+ *          and the posts page a CollectionPage, where before they said only
+ *          "this is a website". dateModified is never earlier than
+ *          datePublished (posts written ahead and scheduled). An author whose
+ *          public name is their login is published under their real name, their
+ *          nickname or the site's name instead. Site health adds identity checks
+ *          (authors shown by login, no linked profiles, no identity description,
+ *          no default share image) and the page audit flags pages that would be
+ *          shared without a picture.
+ *
  * 2.0.69 - Headline and author per content type (opt-in). Beside each content
  *          type's schema type, two new settings: Headline (the SEO title, as
  *          before, or the page title, its H1) and Author (the person who wrote

@@ -248,6 +248,93 @@ fw_set_db_ext_settings_option( 'seo', null, $saved_settings );
 FW_SEO_Settings::flush();
 wp_delete_post( $titled, true );
 
+echo "\nFront page, posts page and breadcrumbs\n";
+
+$saved_show  = get_option( 'show_on_front' );
+$saved_front = get_option( 'page_on_front' );
+$saved_blog  = get_option( 'page_for_posts' );
+
+$home_id   = wp_insert_post( [ 'post_title' => 'Home', 'post_status' => 'publish', 'post_type' => 'page' ] );
+$blog_id   = wp_insert_post( [ 'post_title' => 'Articles', 'post_status' => 'publish', 'post_type' => 'page' ] );
+$parent_id = wp_insert_post( [ 'post_title' => 'Services', 'post_status' => 'publish', 'post_type' => 'page' ] );
+$child_id  = wp_insert_post( [ 'post_title' => 'Web design', 'post_status' => 'publish', 'post_type' => 'page', 'post_parent' => $parent_id ] );
+
+update_option( 'show_on_front', 'page' );
+update_option( 'page_on_front', $home_id );
+update_option( 'page_for_posts', $blog_id );
+FW_SEO_Chain::flush();
+
+$hgraph = FW_SEO_Schema::graph( FW_SEO_Context::for_post( $home_id ) );
+$hpage  = tsc_node( $hgraph, 'WebPage' );
+tsc( 'the static front page gets a WebPage node', is_array( $hpage ), true );
+tsc( '...alongside the WebSite node', is_array( tsc_node( $hgraph, 'WebSite' ) ), true );
+tsc( '...that says it is about the site identity', $hpage['about'] ?? null, [ '@id' => FW_SEO_Schema::publisher_id() ] );
+tsc( 'the front page has no breadcrumb trail', tsc_node( $hgraph, 'BreadcrumbList' ), null );
+
+$bgraph = FW_SEO_Schema::graph( FW_SEO_Context::for_post( $blog_id ) );
+tsc( 'the posts page is a CollectionPage', is_array( tsc_node( $bgraph, 'CollectionPage' ) ), true );
+tsc( '...with no byline', isset( tsc_node( $bgraph, 'CollectionPage' )['author'] ), false );
+
+$cgraph = FW_SEO_Schema::graph( FW_SEO_Context::for_post( $child_id ) );
+$crumbs = tsc_node( $cgraph, 'BreadcrumbList' );
+tsc( 'a child page gets a BreadcrumbList', is_array( $crumbs ), true );
+tsc( '...Home, its parent, then itself', array_column( (array) ( $crumbs['itemListElement'] ?? [] ), 'name' ), [ 'Home', 'Services', 'Web design' ] );
+tsc( '...numbered from 1', array_column( (array) ( $crumbs['itemListElement'] ?? [] ), 'position' ), [ 1, 2, 3 ] );
+tsc( '...and the page node points at it', tsc_node( $cgraph, 'WebPage' )['breadcrumb']['@id'] ?? '', $crumbs['@id'] ?? 'x' );
+
+$pgraph2 = FW_SEO_Schema::graph( FW_SEO_Context::for_post( $post_id ) );
+tsc( 'a post\'s trail goes through the posts page', array_column( (array) ( tsc_node( $pgraph2, 'BreadcrumbList' )['itemListElement'] ?? [] ), 'name' ), [ 'Home', 'Articles', 'A structured post' ] );
+
+$s2 = (array) fw_get_db_ext_settings_option( 'seo' );
+$s2['schema_breadcrumbs'] = false;
+fw_set_db_ext_settings_option( 'seo', null, $s2 );
+FW_SEO_Settings::flush();
+FW_SEO_Chain::flush();
+$off = FW_SEO_Schema::graph( FW_SEO_Context::for_post( $child_id ) );
+tsc( 'switched off: no BreadcrumbList', tsc_node( $off, 'BreadcrumbList' ), null );
+tsc( 'switched off: and no dangling reference to one', isset( tsc_node( $off, 'WebPage' )['breadcrumb'] ), false );
+fw_set_db_ext_settings_option( 'seo', null, $saved_settings );
+FW_SEO_Settings::flush();
+
+update_option( 'show_on_front', $saved_show );
+update_option( 'page_on_front', $saved_front );
+update_option( 'page_for_posts', $saved_blog );
+foreach ( [ $home_id, $blog_id, $child_id, $parent_id ] as $tmp ) {
+	wp_delete_post( $tmp, true );
+}
+
+echo "\nDates\n";
+
+$future = wp_insert_post( [
+	'post_title'    => 'Written ahead',
+	'post_status'   => 'publish',
+	'post_type'     => 'post',
+	'post_author'   => 1,
+	'post_date'     => '2030-01-10 09:00:00',
+	'post_date_gmt' => '2030-01-10 09:00:00',
+] );
+global $wpdb;
+$wpdb->update( $wpdb->posts, [ 'post_modified' => '2030-01-01 09:00:00', 'post_modified_gmt' => '2030-01-01 09:00:00' ], [ 'ID' => $future ] );
+clean_post_cache( $future );
+FW_SEO_Chain::flush();
+$fnode = tsc_node( FW_SEO_Schema::graph( FW_SEO_Context::for_post( $future ) ), 'BlogPosting' );
+tsc( 'dateModified is never earlier than datePublished', strtotime( $fnode['dateModified'] ?? '' ) >= strtotime( $fnode['datePublished'] ?? '' ), true );
+wp_delete_post( $future, true );
+
+echo "\nAuthor names\n";
+
+$uid = wp_insert_user( [ 'user_login' => 'tsc_login_' . wp_rand( 1000, 9999 ), 'user_pass' => wp_generate_password(), 'role' => 'author' ] );
+$u   = get_userdata( $uid );
+wp_update_user( [ 'ID' => $uid, 'display_name' => $u->user_login, 'nickname' => $u->user_login, 'first_name' => '', 'last_name' => '' ] );
+tsc( 'a login used as the display name is never published', FW_SEO_Schema::author_name( $uid ) !== $u->user_login, true );
+tsc( '...it falls back to the site name', FW_SEO_Schema::author_name( $uid ), (string) FW_SEO_Settings::get( 'schema_name', '' ) !== '' ? (string) FW_SEO_Settings::get( 'schema_name', '' ) : get_bloginfo( 'name' ) );
+wp_update_user( [ 'ID' => $uid, 'first_name' => 'Ada', 'last_name' => 'Writer' ] );
+tsc( '...or the person\'s real name when there is one', FW_SEO_Schema::author_name( $uid ), 'Ada Writer' );
+wp_update_user( [ 'ID' => $uid, 'display_name' => 'The Team' ] );
+tsc( 'a real display name is used as it is', FW_SEO_Schema::author_name( $uid ), 'The Team' );
+require_once ABSPATH . 'wp-admin/includes/user.php';
+wp_delete_user( $uid );
+
 wp_delete_post( $post_id, true );
 wp_delete_post( $page_id, true );
 
