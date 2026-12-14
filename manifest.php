@@ -11,7 +11,7 @@ $manifest['description'] = __(
 	'fw'
 );
 
-$manifest['version']    = '2.0.74';
+$manifest['version']    = '2.0.75';
 $manifest['display']    = true;
 $manifest['standalone'] = true;
 
@@ -40,6 +40,22 @@ $manifest['requires_wp']  = '5.8';
 /**
  * Changelog
  * -----------------------------------------------------------------------------
+ * 2.0.75 - Pages for AI agents: llms.txt, and a Markdown copy of every page.
+ *
+ *          SEO, robots.txt has a new AI agents box with two switches, both on.
+ *          llms.txt (a plain-text list of the site's pages and recent posts with
+ *          their descriptions) is now written here; until now the parent theme
+ *          wrote it, so it had no switch and needed that theme. New: each page
+ *          has a text-only Markdown copy at its own address with .md on the end
+ *          (the home page at /index.md), built from the page's content without
+ *          header, footer, scripts or styles, linked from the page's head and
+ *          from llms.txt. A copy is sent with noindex and a canonical link to
+ *          its page. Pages set to noindex, password-protected pages and a
+ *          shop's cart, checkout and account pages get neither. The copy has its
+ *          own address so a page cache can never hand it to a browser. Filters:
+ *          fw_seo_markdown, and the theme's unysonplus_llms_txt and
+ *          unysonplus_llms_txt_skip, which keep working.
+ *
  * 2.0.74 - Breadcrumbs, a page node for the home page, and identity checks.
  *
  *          The graph now carries a BreadcrumbList on every single page and

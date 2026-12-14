@@ -65,6 +65,7 @@ class FW_Extension_SEO extends FW_Extension {
 		require_once $includes . 'class-fw-seo-redirects.php';
 		require_once $includes . 'class-fw-seo-attachments.php';
 		require_once $includes . 'class-fw-seo-robots.php';
+		require_once $includes . 'class-fw-seo-agents.php';
 		require_once $includes . 'class-fw-seo-additions.php';
 		require_once $includes . 'class-fw-seo-indexnow.php';
 		require_once $includes . 'class-fw-seo-health.php';
@@ -110,6 +111,7 @@ class FW_Extension_SEO extends FW_Extension {
 		FW_SEO_Redirects::init();
 		FW_SEO_Attachments::init();
 		FW_SEO_Robots::init();
+		FW_SEO_Agents::init();
 		FW_SEO_Additions::init();
 		FW_SEO_IndexNow::init();
 		FW_SEO_Health::init();

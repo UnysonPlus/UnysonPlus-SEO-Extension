@@ -1383,6 +1383,44 @@ $options['robots_tab'] = [
 	],
 ];
 
+// Between the rules and the preview, which also shows the line this adds.
+$fw_seo_robots_preview = $options['robots_tab']['options']['robots_preview_box'];
+unset( $options['robots_tab']['options']['robots_preview_box'] );
+$options['robots_tab']['options']['agents_box'] = [
+	'title'   => __( 'AI agents', 'fw' ),
+	'type'    => 'box',
+	'desc'    => __( 'AI assistants read your pages to answer questions about your site. A built page is mostly markup around a few hundred words, so these give them the words alone. Pages kept out of search results (noindex), password-protected pages and a shop\'s cart, checkout and account pages are always left out.', 'fw' ),
+	'options' => [
+		'agents_group' => [
+			'type'    => 'group',
+			'options' => [
+				'agents_llms_txt' => [
+					'label' => __( 'llms.txt', 'fw' ),
+					'desc'  => sprintf(
+						/* translators: %s: the address of the site's llms.txt */
+						__( 'A plain-text list of your pages and recent posts, each with its description, at %s. robots.txt points to it.', 'fw' ),
+						'<a href="' . esc_url( home_url( '/llms.txt' ) ) . '" target="_blank" rel="noopener">' . esc_html( home_url( '/llms.txt' ) ) . '</a>'
+					),
+					'type'  => 'switch',
+					'value' => true,
+				],
+				'agents_markdown' => [
+					'label' => __( 'Markdown copy of every page', 'fw' ),
+					'desc'  => sprintf(
+						/* translators: %s: an example address */
+						__( 'Each page gets a text-only copy at its own address with .md on the end (the home page: %s). The page links to it, and so does llms.txt. A copy is marked noindex and names its page as the original, so it never competes with the page in search results. Needs permalinks other than Plain.', 'fw' ),
+						'<a href="' . esc_url( home_url( '/index.md' ) ) . '" target="_blank" rel="noopener">' . esc_html( home_url( '/index.md' ) ) . '</a>'
+					),
+					'type'  => 'switch',
+					'value' => true,
+				],
+			],
+		],
+	],
+];
+$options['robots_tab']['options']['robots_preview_box'] = $fw_seo_robots_preview;
+unset( $fw_seo_robots_preview );
+
 $options['schema_tab'] = [
 	'title'   => __( 'Structured data', 'fw' ),
 	'type'    => 'tab',
