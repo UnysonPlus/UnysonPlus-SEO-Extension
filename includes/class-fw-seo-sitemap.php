@@ -70,6 +70,10 @@ class FW_SEO_Sitemap {
 
 		require_once dirname( __FILE__ ) . '/sitemap-providers.php';
 
+		// Called here, at request time, so post types and taxonomies registered
+		// on `init` are included (see the note in sitemap-providers.php).
+		fw_seo_register_builtin_sitemap_providers();
+
 		/** Fires after the built-in sitemap providers are registered. */
 		do_action( 'fw_seo_register_sitemap_providers' );
 	}

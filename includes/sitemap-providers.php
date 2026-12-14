@@ -11,86 +11,96 @@
  * an extension.
  */
 
-// -----------------------------------------------------------------------------
-// Homepage
-//
-// Registered separately because the front page is not reliably a post: on a
-// posts-index front page there is nothing for the post-type provider to list.
-// -----------------------------------------------------------------------------
+/*
+ * Registered from a function, NOT at file scope. The framework includes every
+ * file in an extension's includes/ folder while extensions load, which is
+ * before `init` -- so at file scope the loops below only ever saw the built-in
+ * post types and taxonomies, and a custom post type (registered on `init`)
+ * never got a sitemap. FW_SEO_Sitemap::boot() calls this at request time.
+ */
+if ( ! function_exists( 'fw_seo_register_builtin_sitemap_providers' ) ) :
+	function fw_seo_register_builtin_sitemap_providers() {
+		// -----------------------------------------------------------------------------
+		// Homepage
+		//
+		// Registered separately because the front page is not reliably a post: on a
+		// posts-index front page there is nothing for the post-type provider to list.
+		// -----------------------------------------------------------------------------
 
-FW_SEO_Sitemap::register_provider( 'home', [
-	'label' => __( 'Homepage', 'fw' ),
-	'count' => static function () {
-		return fw_seo_sitemap_source_enabled( 'front_page', 'sitemap_home' ) ? 1 : 0;
-	},
-	'urls'  => static function () {
-		$lastmod = '';
+		FW_SEO_Sitemap::register_provider( 'home', [
+			'label' => __( 'Homepage', 'fw' ),
+			'count' => static function () {
+				return fw_seo_sitemap_source_enabled( 'front_page', 'sitemap_home' ) ? 1 : 0;
+			},
+			'urls'  => static function () {
+				$lastmod = '';
 
-		$latest = get_posts( [
-			'posts_per_page' => 1,
-			'post_status'    => 'publish',
-			'orderby'        => 'modified',
-			'order'          => 'DESC',
-			'no_found_rows'  => true,
+				$latest = get_posts( [
+					'posts_per_page' => 1,
+					'post_status'    => 'publish',
+					'orderby'        => 'modified',
+					'order'          => 'DESC',
+					'no_found_rows'  => true,
+				] );
+
+				if ( $latest ) {
+					$lastmod = fw_seo_sitemap_date( $latest[0]->post_modified_gmt );
+				}
+
+				return [
+					[
+						'loc'     => home_url( '/' ),
+						'lastmod' => $lastmod,
+					],
+				];
+			},
 		] );
 
-		if ( $latest ) {
-			$lastmod = fw_seo_sitemap_date( $latest[0]->post_modified_gmt );
+		// -----------------------------------------------------------------------------
+		// Post types
+		// -----------------------------------------------------------------------------
+
+		foreach ( FW_SEO_Locations::post_types() as $fw_seo_pt => $fw_seo_pt_object ) {
+			FW_SEO_Sitemap::register_provider( 'pt-' . $fw_seo_pt, [
+				'label' => $fw_seo_pt_object->labels->name,
+				'count' => static function () use ( $fw_seo_pt ) {
+					// A post type the site has told search engines to ignore has no
+					// business being advertised in a sitemap. Reporting zero is how a
+					// provider excludes itself: the index skips it and its URL 404s.
+					if ( ! fw_seo_sitemap_source_enabled( 'post:' . $fw_seo_pt, 'sitemap_pt__' . FW_SEO_Locations::slug( $fw_seo_pt ) ) ) {
+						return 0;
+					}
+
+					return fw_seo_sitemap_post_count( $fw_seo_pt );
+				},
+				'urls'  => static function ( $page, $per_page ) use ( $fw_seo_pt ) {
+					return fw_seo_sitemap_post_urls( $fw_seo_pt, $page, $per_page );
+				},
+			] );
 		}
 
-		return [
-			[
-				'loc'     => home_url( '/' ),
-				'lastmod' => $lastmod,
-			],
-		];
-	},
-] );
+		// -----------------------------------------------------------------------------
+		// Taxonomies
+		// -----------------------------------------------------------------------------
 
-// -----------------------------------------------------------------------------
-// Post types
-// -----------------------------------------------------------------------------
+		foreach ( FW_SEO_Locations::taxonomies() as $fw_seo_tax => $fw_seo_tax_object ) {
+			FW_SEO_Sitemap::register_provider( 'tax-' . $fw_seo_tax, [
+				'label' => $fw_seo_tax_object->labels->name,
+				'count' => static function () use ( $fw_seo_tax ) {
+					if ( ! fw_seo_sitemap_source_enabled( 'tax:' . $fw_seo_tax, 'sitemap_tax__' . FW_SEO_Locations::slug( $fw_seo_tax ) ) ) {
+						return 0;
+					}
 
-foreach ( FW_SEO_Locations::post_types() as $fw_seo_pt => $fw_seo_pt_object ) {
-	FW_SEO_Sitemap::register_provider( 'pt-' . $fw_seo_pt, [
-		'label' => $fw_seo_pt_object->labels->name,
-		'count' => static function () use ( $fw_seo_pt ) {
-			// A post type the site has told search engines to ignore has no
-			// business being advertised in a sitemap. Reporting zero is how a
-			// provider excludes itself: the index skips it and its URL 404s.
-			if ( ! fw_seo_sitemap_source_enabled( 'post:' . $fw_seo_pt, 'sitemap_pt__' . FW_SEO_Locations::slug( $fw_seo_pt ) ) ) {
-				return 0;
-			}
+					return fw_seo_sitemap_term_count( $fw_seo_tax );
+				},
+				'urls'  => static function ( $page, $per_page ) use ( $fw_seo_tax ) {
+					return fw_seo_sitemap_term_urls( $fw_seo_tax, $page, $per_page );
+				},
+			] );
+		}
+	}
+endif;
 
-			return fw_seo_sitemap_post_count( $fw_seo_pt );
-		},
-		'urls'  => static function ( $page, $per_page ) use ( $fw_seo_pt ) {
-			return fw_seo_sitemap_post_urls( $fw_seo_pt, $page, $per_page );
-		},
-	] );
-}
-
-// -----------------------------------------------------------------------------
-// Taxonomies
-// -----------------------------------------------------------------------------
-
-foreach ( FW_SEO_Locations::taxonomies() as $fw_seo_tax => $fw_seo_tax_object ) {
-	FW_SEO_Sitemap::register_provider( 'tax-' . $fw_seo_tax, [
-		'label' => $fw_seo_tax_object->labels->name,
-		'count' => static function () use ( $fw_seo_tax ) {
-			if ( ! fw_seo_sitemap_source_enabled( 'tax:' . $fw_seo_tax, 'sitemap_tax__' . FW_SEO_Locations::slug( $fw_seo_tax ) ) ) {
-				return 0;
-			}
-
-			return fw_seo_sitemap_term_count( $fw_seo_tax );
-		},
-		'urls'  => static function ( $page, $per_page ) use ( $fw_seo_tax ) {
-			return fw_seo_sitemap_term_urls( $fw_seo_tax, $page, $per_page );
-		},
-	] );
-}
-
-unset( $fw_seo_pt, $fw_seo_pt_object, $fw_seo_tax, $fw_seo_tax_object );
 
 // -----------------------------------------------------------------------------
 // The functions the providers delegate to
