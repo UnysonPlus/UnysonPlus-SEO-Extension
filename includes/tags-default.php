@@ -206,7 +206,13 @@ FW_SEO_Tags::register( 'post_type_plural', [
 	'resolve' => function ( FW_SEO_Context $ctx ) {
 		$object = $ctx->post_type() ? get_post_type_object( $ctx->post_type() ) : null;
 
-		return $object ? (string) $object->labels->name : '';
+		if ( ! $object ) {
+			return '';
+		}
+		// On the archive itself, through WordPress's own filter (a plugin's own heading for it, such as the Shop's).
+		return FW_SEO_Context::POST_TYPE_ARCHIVE === $ctx->type()
+			? (string) apply_filters( 'post_type_archive_title', (string) $object->labels->name, $ctx->post_type() )
+			: (string) $object->labels->name;
 	},
 ] );
 

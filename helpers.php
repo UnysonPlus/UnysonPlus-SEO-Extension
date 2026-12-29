@@ -222,7 +222,8 @@ if ( ! function_exists( 'fw_seo_archive_title' ) ) :
 			case FW_SEO_Context::POST_TYPE_ARCHIVE:
 				$object = $ctx->post_type() ? get_post_type_object( $ctx->post_type() ) : null;
 
-				return $object ? (string) $object->labels->name : '';
+				// Through WordPress's own filter, so a plugin that names its archive (the Shop's heading) names it here too.
+				return $object ? (string) apply_filters( 'post_type_archive_title', (string) $object->labels->name, $ctx->post_type() ) : '';
 
 			case FW_SEO_Context::SEARCH:
 				return $ctx->search_query();
